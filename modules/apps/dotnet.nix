@@ -1,12 +1,14 @@
 # modules/apps/dotnet.nix
 #
-# Entorno de desarrollo C# / .NET + JetBrains Rider.
+# Entorno de desarrollo C# / .NET (se edita con VS Code / Zed).
 #
 # Decisión de diseño: el SDK va a nivel de SISTEMA, no solo en un devShell.
-# Motivo: Rider se lanza desde el menú de aplicaciones, no desde una terminal,
-# así que NO hereda el entorno de `nix develop` ni de direnv. Si el SDK solo
-# existiera dentro del flake del proyecto, Rider no lo encontraría nunca.
-# (Ver JetBrains YouTrack RIDER-85715.)
+# Motivo: los editores lanzados desde el menú de aplicaciones no heredan el
+# entorno de `nix develop` ni de direnv, así que sus extensiones de C# no
+# encontrarían un SDK que solo exista dentro del flake del proyecto.
+#
+# Rider se eliminó: en nixpkgs arrastra dotnet-sdk 10, que no está en la caché
+# binaria y se compilaba desde fuente (agotaba la RAM).
 #
 # Los flakes por proyecto siguen siendo útiles: fijan la versión exacta del SDK
 # para el trabajo en terminal y para que el proyecto sea reproducible en otra máquina.
@@ -31,11 +33,7 @@ in
   environment.systemPackages = with pkgs; [
     dotnet
 
-    # El IDE del curso.
-    jetbrains.rider
-
-    # Depurador de .NET independiente del IDE. Rider trae el suyo propio, pero
-    # este te sirve para depurar desde VS Code / Zed, que ya tienes instalados.
+    # Depurador de .NET para VS Code / Zed.
     netcoredbg
 
     # Utilidades que aparecen constantemente en cursos de C#:
@@ -46,8 +44,8 @@ in
   ];
 
   environment.variables = {
-    # Rider y el CLI buscan el SDK aquí. Sin esto, Rider puede arrancar
-    # diciendo "No .NET SDK found" aunque `dotnet --version` funcione.
+    # Las extensiones de C# y el CLI buscan el SDK aquí. Sin esto pueden
+    # decir "No .NET SDK found" aunque `dotnet --version` funcione.
     DOTNET_ROOT = "${dotnet}/share/dotnet";
 
     # Sin telemetría y sin el mensaje de bienvenida en cada comando.
@@ -55,15 +53,14 @@ in
     DOTNET_NOLOGO = "1";
   };
 
-  # Rider (como todo IDE de JetBrains) vigila el árbol de archivos completo del
-  # proyecto. Con el límite por defecto de inotify verás el aviso
-  # "external file changes sync may be slow" y la indexación se degrada.
+  # Los editores y `dotnet watch` vigilan el árbol de archivos completo del
+  # proyecto; con el límite por defecto de inotify la indexación se degrada.
   boot.kernel.sysctl = {
     "fs.inotify.max_user_watches" = 524288;
     "fs.inotify.max_user_instances" = 512;
   };
 
-  # Tu configuration.nix ya activa programs.nix-ld con icu, openssl, zlib y curl,
-  # que es justo lo que necesitan los binarios precompilados que Rider descarga
-  # (ReSharper backend, plugins). No hace falta tocar nada ahí.
+  # configuration.nix ya activa programs.nix-ld con icu, openssl, zlib y curl,
+  # que es lo que necesitan los binarios precompilados que descargan las
+  # extensiones de C# (OmniSharp / C# Dev Kit). No hace falta tocar nada ahí.
 }
